@@ -1,0 +1,49 @@
+# Blueprint de Render: despliega los tres microservicios de ESFOCAR Estudio.
+# En Render: New > Blueprint > elegir este repositorio > Apply.
+# Cada servicio queda en https://<name>.onrender.com
+
+services:
+  - type: web
+    name: esfocar-ms-contenidos
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerContext: ./backend
+    dockerfilePath: ./backend/ms-contenidos/Dockerfile
+    healthCheckPath: /actuator/health
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: H2_CONSOLE
+        value: "false"
+
+  - type: web
+    name: esfocar-ms-apuntes
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerContext: ./backend
+    dockerfilePath: ./backend/ms-apuntes/Dockerfile
+    healthCheckPath: /actuator/health
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: H2_CONSOLE
+        value: "false"
+
+  - type: web
+    name: esfocar-ms-resultados
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerContext: ./backend
+    dockerfilePath: ./backend/ms-resultados/Dockerfile
+    healthCheckPath: /actuator/health
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: H2_CONSOLE
+        value: "false"
