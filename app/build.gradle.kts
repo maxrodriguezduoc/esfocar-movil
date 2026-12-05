@@ -13,9 +13,13 @@ val firma = Properties().apply {
     if (archivo.exists()) archivo.inputStream().use { load(it) }
 }
 
-// Dirección de los microservicios. 10.0.2.2 = el PC desde el emulador de Android.
-// En un teléfono real: ./gradlew assembleRelease -PbackendHost=192.168.X.X (IP del PC en la red)
-val backendHost = (project.findProperty("backendHost") as String?) ?: "10.0.2.2"
+// Microservicios: por defecto, los publicados en Render (URLs en gradle.properties).
+// Para usar los del PC (iniciar-backend.bat): -PbackendLocal=10.0.2.2 desde el emulador,
+// o -PbackendLocal=192.168.X.X (IP del PC) desde un teléfono en la misma red.
+val backendLocal = project.findProperty("backendLocal") as String?
+fun urlServicio(propiedadRender: String, puertoLocal: Int): String =
+    if (backendLocal != null) "http://$backendLocal:$puertoLocal/"
+    else project.property(propiedadRender) as String
 
 android {
     namespace = "com.example.esfocarapp"
@@ -32,9 +36,11 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "URL_APUNTES", "\"http://$backendHost:8081/\"")
-        buildConfigField("String", "URL_RESULTADOS", "\"http://$backendHost:8082/\"")
-        buildConfigField("String", "URL_CONTENIDOS", "\"http://$backendHost:8083/\"")
+        buildConfigField("String", "URL_APUNTES", "\"${urlServicio("renderApuntes", 8081)}\"")
+        buildConfigField("String", "URL_RESULTADOS", "\"${urlServicio("renderResultados", 8082)}\"")
+        buildConfigField("String", "URL_CONTENIDOS", "\"${urlServicio("renderContenidos", 8083)}\"")
+        // true solo con -PbackendLocal: entonces se pide el permiso de red local (Android 17)
+        buildConfigField("boolean", "RED_LOCAL", "${backendLocal != null}")
         // Código ficticio para registrarse como docente (MVP académico; en producción lo entregaría la institución)
         buildConfigField("String", "CODIGO_DOCENTE", "\"DOCENTE-ESFOCAR\"")
     }

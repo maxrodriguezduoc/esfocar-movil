@@ -13,8 +13,10 @@ object RetrofitFactory {
 
     private fun cliente(): OkHttpClient {
         return OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
+            // En el plan gratuito de Render un servicio dormido tarda alrededor de un minuto en despertar:
+            // la respuesta se espera hasta 100 s (la app sigue funcionando con sus datos locales mientras tanto)
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(100, TimeUnit.SECONDS)
             .addInterceptor { cadena ->
                 val pedido = cadena.request().newBuilder()
                     .header("User-Agent", USER_AGENT)

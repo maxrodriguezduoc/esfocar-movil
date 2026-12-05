@@ -1,5 +1,6 @@
 package com.example.esfocarapp.ui.principal
 
+import com.example.esfocarapp.BuildConfig
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,11 +60,12 @@ private enum class Seccion(val titulo: String, val etiqueta: String, val icono: 
 fun PrincipalScreen(nav: Navegacion) {
     val context = LocalContext.current
 
-    // Desde Android 17 (API 37) conectarse a los microservicios en la red local requiere este permiso
+    // Desde Android 17 (API 37) conectarse a microservicios en la red local (el PC) requiere este permiso.
+    // Con los microservicios en Render (internet) no hace falta pedirlo.
     val pedirRedLocal = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         val permiso = "android.permission.ACCESS_LOCAL_NETWORK"
-        if (Build.VERSION.SDK_INT >= 37 &&
+        if (BuildConfig.RED_LOCAL && Build.VERSION.SDK_INT >= 37 &&
             ContextCompat.checkSelfPermission(context, permiso) != PackageManager.PERMISSION_GRANTED
         ) {
             pedirRedLocal.launch(permiso)
