@@ -1,14 +1,17 @@
 package cl.esfocar.mscontenidos;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.CommandLineRunner;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.http.HttpStatus;
@@ -27,16 +30,23 @@ public class MsContenidosApplication {
         SpringApplication.run(MsContenidosApplication.class, args);
     }
 
-    /** Al iniciar, si la base está vacía, carga el banco de contenido ficticio (seed/contenido_inicial.json). */
+    /**
+     * Al iniciar, si la base está vacía, carga el banco de contenido ficticio (seed/contenido_inicial.json).
+     * Se ejecuta antes de que el servidor web acepte peticiones: así nunca se entrega un paquete vacío,
+     * aunque la base parta de cero (en Render se borra cada vez que el servicio se reinicia).
+     */
     @Bean
-    CommandLineRunner cargarSemilla(ContenidoService service, ObjectMapper mapper) {
-        return args -> {
+    @Lazy(false)
+    SmartInitializingSingleton cargarSemilla(ContenidoService service, ObjectMapper mapper) {
+        return () -> {
             try (InputStream in = new ClassPathResource("seed/contenido_inicial.json").getInputStream()) {
                 Dtos.Paquete paquete = mapper.readValue(in, Dtos.Paquete.class);
                 if (service.cargarSemillaSiVacio(paquete)) {
                     LOG.info("Contenido inicial cargado: {} asignaturas (versión {})",
                             paquete.asignaturas().size(), paquete.version());
                 }
+            } catch (IOException e) {
+                throw new UncheckedIOException("No se pudo leer el contenido inicial", e);
             }
         };
     }

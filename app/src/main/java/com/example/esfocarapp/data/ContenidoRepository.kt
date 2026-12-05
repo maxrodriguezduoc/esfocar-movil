@@ -77,7 +77,10 @@ class ContenidoRepository(
 
         return when (val r = llamarApi { api.paquete() }) {
             is Respuesta.Fallo -> r
-            is Respuesta.Exito -> {
+            // Nunca se reemplaza el contenido local por un paquete vacío (servidor recién iniciado)
+            is Respuesta.Exito -> if (r.datos.asignaturas.isEmpty()) {
+                Respuesta.Fallo("El servidor aún no tiene contenido")
+            } else {
                 dao.reemplazarTodo(MapeoContenido.aEntidades(r.datos))
                 prefs.versionContenido = r.datos.version
                 Respuesta.Exito(true)

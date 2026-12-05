@@ -125,6 +125,17 @@ class ContenidoRepositoryTest {
     }
 
     @Test
+    fun un_paquete_vacio_no_borra_el_contenido_local() = runBlocking {
+        prefs.versionContenido = 1
+        coEvery { api.version() } returns VersionDto(0)
+        coEvery { api.paquete() } returns paquete.copy(version = 0, asignaturas = emptyList())
+
+        assertTrue(repo.sincronizar() is Respuesta.Fallo)
+        coVerify(exactly = 0) { dao.reemplazarTodo(any()) }
+        assertEquals(1, prefs.versionContenido)
+    }
+
+    @Test
     fun sin_conexion_se_mantiene_el_contenido_local() = runBlocking {
         coEvery { api.version() } throws IOException()
         assertEquals(Respuesta.Fallo("Sin conexión con el servidor"), repo.sincronizar())
