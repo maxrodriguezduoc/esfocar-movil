@@ -94,18 +94,29 @@ Los estudiantes en formación repasan con material estático (apuntes, documento
 ```
 app/src/main/java/com/example/esfocarapp/
 ├── data/          ContenidoRepository, ProgresoRepository, ApuntesRepository, Sincronizador (+WorkManager)
-│   ├── local/     Room: entidades, DAOs, AppDatabase (v4)
+│   ├── local/     Room: entidades, DAOs, AppDatabase (v5)
 │   └── remote/    Retrofit: APIs, DTOs, manejo de errores (Respuesta)
 ├── model/         Modelos del dominio y reglas puras: nota, racha, dominio, caso del día
 ├── viewmodel/     Auth, Estudio, Quiz, Caso, Progreso, Apuntes, Ajustes, Documentos, Conceptos + Fabrica
 ├── ui/            Pantallas Compose y sistema de componentes (ui/components) y tema (ui/theme)
 └── util/          Validaciones, seguridad, preferencias, conexión, vibración, notificaciones
-backend/           Microservicios Spring Boot 3 (Java 17): ms-contenidos, ms-apuntes, ms-resultados
+backend/           Microservicios Spring Boot 3 (Java 17): ms-contenidos, ms-apuntes, ms-resultados (+ Dockerfile cada uno)
+render.yaml        Blueprint de Render para desplegar los tres microservicios
 release/           APK y App Bundle (AAB) firmados
 docs/              Capturas y verificación de firma
 ```
 
 ## 4. Endpoints
+
+Los tres microservicios están desplegados en **Render**, y la app usa estas URLs por defecto:
+
+| Microservicio | URL pública | Estado |
+|---|---|---|
+| `ms-contenidos` | https://esfocar-ms-contenidos.onrender.com | [`/actuator/health`](https://esfocar-ms-contenidos.onrender.com/actuator/health) |
+| `ms-apuntes` | https://esfocar-ms-apuntes.onrender.com | [`/actuator/health`](https://esfocar-ms-apuntes.onrender.com/actuator/health) |
+| `ms-resultados` | https://esfocar-ms-resultados.onrender.com | [`/actuator/health`](https://esfocar-ms-resultados.onrender.com/actuator/health) |
+
+Los puertos indicados abajo son los que se usan al ejecutar los microservicios en el PC.
 
 ### 4.1 `ms-contenidos` (puerto 8083): contenido académico
 | Método | Ruta | Uso |
@@ -137,7 +148,7 @@ La app los usa desde el **panel docente**. Cada cambio de un docente sube la ver
 | GET | `/api/resultados/resumen?alias={alias}` | 200: intentos, promedio %, mejor % |
 | DELETE | `/api/resultados/{id}` | 204 / 404 |
 
-Errores en formato `{"error": "mensaje"}`. Consola H2: `http://localhost:<puerto>/h2-console` (usuario `sa`, sin contraseña; JDBC `jdbc:h2:file:./data/<servicio>-db`).
+Errores en formato `{"error": "mensaje"}`. Consola H2, solo en el PC: `http://localhost:<puerto>/h2-console` (usuario `sa`, sin contraseña; JDBC `jdbc:h2:file:./data/<servicio>-db`). En Render está desactivada.
 
 ### 4.4 API externa: Wikipedia
 | Método | URL | Uso |
@@ -148,7 +159,18 @@ Errores en formato `{"error": "mensaje"}`. Consola H2: `http://localhost:<puerto
 
 **Requisitos:** Android Studio (incluye JDK 17+ y SDK Android 37). Si el `java` del sistema es antiguo, usar el de Android Studio (`<Android Studio>/jbr`) como `JAVA_HOME`.
 
-### Paso 1: microservicios
+### Paso 1: microservicios en Render (opción principal)
+Los microservicios ya están publicados (ver la tabla de la sección 4). Para desplegarlos de nuevo en otra cuenta:
+1. En [render.com](https://render.com), **New → Blueprint** y elegir este repositorio.
+2. Render lee [`render.yaml`](render.yaml) y crea los tres servicios web (Docker, plan gratuito). Cada uno se compila con su `Dockerfile` desde la carpeta `backend/`.
+3. Si Render asigna otras URLs, actualizarlas en [`gradle.properties`](gradle.properties) (`renderContenidos`, `renderApuntes`, `renderResultados`) y compilar la app otra vez.
+
+Qué hay que saber del plan gratuito de Render:
+- **Duerme** cada servicio tras 15 minutos sin uso. Despertarlo tarda alrededor de 1 a 2 minutos. Antes de una demostración, ejecutar **`despertar-render.bat`** o abrir los enlaces `/actuator/health`. Mientras tanto, la app sigue funcionando con sus datos locales.
+- Usa **disco temporal**: al reiniciarse, cada base H2 vuelve a su estado inicial (ms-contenidos vuelve a cargar el banco de contenido). La app lo detecta porque la versión del contenido es distinta, y nunca reemplaza su contenido local por un paquete vacío.
+- Se ajustaron los servicios para 512 MB y 0,1 CPU: memoria de la JVM limitada e inicio más rápido. Probado en Docker con esos límites: arrancan en ~70 s y usan ~210 MB.
+
+### Paso 1 (alternativa): microservicios en el PC
 **Forma rápida (Windows):** doble clic en **`iniciar-backend.bat`**, en la raíz del repositorio. El script compila y abre una ventana por cada microservicio. Para detenerlos, cierra esas ventanas o ejecuta **`detener-backend.bat`**.
 
 Forma manual:
@@ -160,18 +182,27 @@ cd backend
 ```
 O bien `./gradlew bootJar` y `java -jar ms-<servicio>/build/libs/ms-<servicio>.jar`.
 
+Para que la app use el PC en vez de Render, compilarla con `-PbackendLocal`:
+- Emulador: `./gradlew installDebug -PbackendLocal=10.0.2.2`
+- Teléfono real en la misma red Wi-Fi: `-PbackendLocal=192.168.X.X` (IP del PC) y permitir Java en el firewall.
+
+En ese modo, Android 17 (API 37) pide el permiso **"Dispositivos cercanos / red local"**. Con Render no se pide.
+
 ### Paso 2: app
 1. Abrir la carpeta raíz con Android Studio y sincronizar Gradle.
-2. **Emulador:** ejecutar (Run). La app usa `10.0.2.2` para llegar al PC.
-3. **Teléfono real** en la misma red Wi-Fi: `./gradlew assembleRelease -PbackendHost=192.168.X.X` (IP del PC) y permitir Java en el firewall.
-4. En Android 17 (API 37), aceptar el permiso **"Dispositivos cercanos / red local"**, necesario para llegar a los microservicios.
-5. **Para probar el modo docente:** en "Crear cuenta", activar **"Soy docente"** e ingresar el código `DOCENTE-ESFOCAR`. El panel aparece en la pestaña **Cuenta**.
+2. Ejecutar (Run) en el emulador o en un teléfono, o instalar [`release/esfocar-release.apk`](release/esfocar-release.apk). La app se conecta a Render por internet.
+3. **Para probar el modo docente:** en "Crear cuenta", activar **"Soy docente"** e ingresar el código `DOCENTE-ESFOCAR`. El panel aparece en la pestaña **Cuenta**.
+
+### Cómo demostrar que funciona con y sin red
+1. **Con red:** ejecutar `despertar-render.bat`. En la app, el indicador muestra **En línea**. Crear un apunte en **Apuntes**: queda marcado como **Sincronizado**. Al abrir `https://esfocar-ms-apuntes.onrender.com/api/apuntes?alias=<tu alias>`, el apunte aparece en el servidor.
+2. **Sin red:** activar el modo avión. El indicador cambia a **Sin conexión**. Igual se puede estudiar, responder quizzes y casos, y crear o editar apuntes, que quedan como **Pendiente de sincronizar**.
+3. **Vuelve la red:** desactivar el modo avión. WorkManager sube los apuntes pendientes y los resultados. También se pueden subir con el botón de sincronizar de Apuntes. Después aparecen en las URLs de Render.
 
 > Los microservicios **no son necesarios para estudiar**: sin ellos la app funciona completa y sincroniza después.
 
 ### Paso 3: pruebas
 ```bash
-./gradlew :app:testDebugUnitTest     # 175 pruebas (JUnit 4 + MockK + coroutines-test + MockWebServer)
+./gradlew :app:testDebugUnitTest     # 176 pruebas (JUnit 4 + MockK + coroutines-test + MockWebServer)
 ./gradlew :app:jacocoReporte         # cobertura → app/build/reports/jacoco/jacocoReporte/html/index.html
 cd backend && ./gradlew test         # 19 pruebas de los 3 microservicios (MockMvc + H2 en memoria)
 ```
